@@ -100,6 +100,33 @@ describe("Cursor history persistence during edits", () => {
     expect(history.buffers.size).toBe(0);
   });
 
+  it("resolves repeated locations once and skips a non-editor sharing the URI", () => {
+    const state = history.serialize();
+    const workspace = lumine.workspace;
+    const pane = workspace.paneForItem(editor);
+    const uri = editor.getURI();
+    const alternate = {
+      canCopy: () => false,
+      getTitle: () => "Alternative viewer",
+      getURI: () => uri,
+      element: document.createElement("div"),
+    };
+    pane.addItem(alternate, { index: 0 });
+    pane.activateItem(alternate);
+    const lookup = spyOn(workspace, "getPaneItemsForURI").and.callThrough();
+    const scan = spyOn(workspace, "paneForURI").and.callThrough();
+    const restored = history.constructor.deserialize(state);
+    try {
+      expect(lookup).toHaveBeenCalledOnceWith(uri);
+      expect(scan).not.toHaveBeenCalled();
+      expect(restored.entries.length).toBe(100);
+      expect(restored.entries.every((entry) => entry.editor === editor)).toBeTrue();
+    } finally {
+      restored.destroy();
+      pane.removeItem(alternate, false);
+    }
+  });
+
   it("groups marker moves after history is restored and releases a closed editor", async () => {
     const state = history.serialize();
     history.destroy();

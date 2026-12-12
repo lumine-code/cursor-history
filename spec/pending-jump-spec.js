@@ -27,6 +27,40 @@ describe("Cursor history pending jump lifetime", () => {
     return releases;
   }
 
+  it("ignores an open that finishes after the target was renamed and renamed back", async () => {
+    const releases = holdRealOpens();
+    const landing = spyOn(history, "land").and.callThrough();
+    const jumping = history.jump(editor, "prev");
+    await conditionPromise(() => releases.length === 1, "history open completed");
+    try {
+      editor.getBuffer().setPath(path.join(__dirname, "fixtures", "sample-1.js"));
+      editor.getBuffer().setPath(null);
+    } finally {
+      releases[0]();
+      await jumping;
+    }
+    expect(landing).not.toHaveBeenCalled();
+    expect(editor.getCursorBufferPosition()).toEqual([15, 0]);
+  });
+
+  it("does not move the cursor in a pane that received the target after a jump began", async () => {
+    const pane = lumine.workspace.paneForItem(editor);
+    const right = pane.splitRight({ activate: false });
+    const releases = holdRealOpens();
+    const landing = spyOn(history, "land").and.callThrough();
+    const jumping = history.jump(editor, "prev");
+    await conditionPromise(() => releases.length === 1, "history open completed");
+    try {
+      pane.moveItemToPane(editor, right, 0);
+    } finally {
+      releases[0]();
+      await jumping;
+    }
+    expect(lumine.workspace.paneForItem(editor)).toBe(right);
+    expect(landing).not.toHaveBeenCalled();
+    expect(editor.getCursorBufferPosition()).toEqual([15, 0]);
+  });
+
   it("does not restore a retired entry or flash after package off/on", async () => {
     const releases = holdRealOpens();
     const landing = spyOn(history, "land").and.callThrough();
