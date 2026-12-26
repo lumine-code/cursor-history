@@ -6,12 +6,6 @@ const fs = require("node:fs");
 const os = require("node:os");
 
 describe("cursor-history", () => {
-  let tick;
-  beforeEach((t) => {
-    t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
-    tick = (ms) => t.mock.timers.tick(ms);
-  });
-
   let commandDisposable;
   let editor;
   let editorElement;
@@ -68,17 +62,17 @@ describe("cursor-history", () => {
     assert.deepEqual(main.getHistory().entries, []);
   });
 
-  it("records a cursor position after a command moves far enough", () => {
+  it("records a cursor position after a command moves far enough", async () => {
     editor.setCursorBufferPosition([1, 3]);
     lumine.commands.dispatch(editorElement, "test:move-down-five");
-    tick(100);
+    await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
 
     assert.equal(main.history.entries.length, 1);
     assert.deepEqual(main.history.entries[0].point.toArray(), [1, 3]);
     assert.equal(main.history.entries[0].URI, sampleOne);
   });
 
-  it("records the first command in a new project while the previous command was throttled", () => {
+  it("records the first command in a new project while the previous command was throttled", async () => {
     const paths = lumine.project.getPaths();
     editor.setCursorBufferPosition([1, 3]);
     lumine.commands.dispatch(editorElement, "test:move-down-five");
@@ -86,7 +80,7 @@ describe("cursor-history", () => {
       lumine.project.setPaths([path.resolve(__dirname, "..")]);
       editor.setCursorBufferPosition([1, 3]);
       lumine.commands.dispatch(editorElement, "test:move-down-five");
-      tick(100);
+      await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
 
       assert.equal(main.history?.entries.length, 1);
       assert.deepEqual(main.history?.entries[0].point.toArray(), [1, 3]);
@@ -95,14 +89,14 @@ describe("cursor-history", () => {
     }
   });
 
-  it("does not record movement below the configured threshold", () => {
+  it("does not record movement below the configured threshold", async () => {
     editor.setCursorBufferPosition([1, 0]);
     lumine.commands.dispatch(editorElement, "core:move-down");
-    tick(100);
+    await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
     assert.ok(!main.history);
   });
 
-  it("finishes tracking against the actually focused embedded editor", (t) => {
+  it("finishes tracking against the actually focused embedded editor", async (t) => {
     const embeddedEditor = {};
     const location = {
       computeNeedToSave: t.mock.fn(() => false),
@@ -111,7 +105,7 @@ describe("cursor-history", () => {
     t.mock.method(lumine.workspace, "getActiveTextEditor", () => editor);
 
     main.checkLocationChange(location, 100);
-    tick(100);
+    await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
 
     assert.ok(
       location.computeNeedToSave.mock.calls.some((call) =>

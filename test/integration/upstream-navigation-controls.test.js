@@ -3,12 +3,6 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("Cursor history historical issue controls", () => {
-  let tick;
-  beforeEach((t) => {
-    t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
-    tick = (ms) => t.mock.timers.tick(ms);
-  });
-
   let main, editor;
   beforeEach(async () => {
     globalThis.attachToDOM(lumine.workspace.getElement());
@@ -50,7 +44,7 @@ describe("Cursor history historical issue controls", () => {
     const dialog = lumine.workspace.getElement().querySelector(".go-to-line lumine-input-dialog");
     assert.notEqual(dialog, null);
     dialog.getModel().getQueryEditor().setText("12");
-    tick(100);
+    await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
     await lumine.commands.dispatch(dialog, "core:confirm");
     assert.equal(editor.getCursorBufferPosition().row, 11);
 
