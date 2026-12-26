@@ -1,4 +1,3 @@
-const { isDeepStrictEqual } = require("node:util");
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -107,17 +106,10 @@ describe("cursor-history", () => {
     main.checkLocationChange(location, 100);
     await conditionPromise(() => main.pendingTimeouts.size === 0, "cursor tracking to settle");
 
-    assert.ok(
-      location.computeNeedToSave.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [
-          embeddedEditor,
-          {
-            rowDelta: main.rowDeltaToRemember,
-            columnDelta: main.columnDeltaToRemember,
-          },
-        ]),
-      ),
-    );
+    globalThis.assertCalledWith(location.computeNeedToSave, embeddedEditor, {
+      rowDelta: main.rowDeltaToRemember,
+      columnDelta: main.columnDeltaToRemember,
+    });
   });
 
   it("navigates backward and forward within an editor", async () => {
@@ -144,11 +136,7 @@ describe("cursor-history", () => {
 
     await lumine.commands.dispatch(panelButton, "cursor-history:prev");
 
-    assert.ok(
-      history.jump.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [editor, "prev", undefined]),
-      ),
-    );
+    globalThis.assertCalledWith(history.jump, editor, "prev", undefined);
     panelButton.remove();
   });
 
@@ -171,10 +159,7 @@ describe("cursor-history", () => {
     await lumine.commands.dispatch(workspace, "cursor-history:prev-within-editor");
     assert.equal(history.jump.mock.callCount(), 0);
     await lumine.commands.dispatch(editorElement, "cursor-history:prev-within-editor");
-    assert.deepEqual(
-      history.jump.mock.calls.map((call) => call.arguments),
-      [[editor, "prev", editor]],
-    );
+    assert.deepEqual(globalThis.callArgs(history.jump), [[editor, "prev", editor]]);
   });
 
   it("activates the existing editor when navigating across files", async (t) => {
@@ -189,11 +174,7 @@ describe("cursor-history", () => {
 
     assert.equal(lumine.workspace.getActiveTextEditor(), editor);
     assert.deepEqual(editor.getCursorBufferPosition().toArray(), [4, 2]);
-    assert.ok(
-      open.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [editor, { searchAllPanes: true }]),
-      ),
-    );
+    globalThis.assertCalledWith(open, editor, { searchAllPanes: true });
   });
 
   it("reopens a closed file when its entry is visited", async () => {

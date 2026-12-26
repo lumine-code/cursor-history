@@ -124,10 +124,7 @@ describe("Cursor history persistence during edits", () => {
     const scan = t.mock.method(workspace, "paneForURI");
     const restored = history.constructor.deserialize(state);
     try {
-      assert.deepEqual(
-        lookup.mock.calls.map((call) => call.arguments),
-        [[uri]],
-      );
+      assert.deepEqual(globalThis.callArgs(lookup), [[uri]]);
       assert.equal(scan.mock.callCount(), 0);
       assert.equal(restored.entries.length, 100);
       assert.equal(
@@ -140,7 +137,7 @@ describe("Cursor history persistence during edits", () => {
     }
   });
 
-  it("groups marker moves after history is restored and releases a closed editor", async (t) => {
+  it("groups marker moves after history is restored and releases a closed editor", (t) => {
     const state = history.serialize();
     history.destroy();
     const History = require("../../lib/history");
