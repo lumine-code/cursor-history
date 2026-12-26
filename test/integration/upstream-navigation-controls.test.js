@@ -1,11 +1,19 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("Cursor history historical issue controls", () => {
+  let tick;
+  beforeEach((t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+    tick = (ms) => t.mock.timers.tick(ms);
+  });
+
   let main, editor;
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("cursor-history")).mainModule;
-    editor = await lumine.workspace.open(path.join(__dirname, "fixtures", "sample-1.js"));
+    editor = await lumine.workspace.open(path.join(__dirname, "../fixtures", "sample-1.js"));
   });
 
   it("returns to the recorded editor when two panes share the same file URI", async () => {
@@ -17,8 +25,8 @@ describe("Cursor history historical issue controls", () => {
       })
     ).pane;
     const copy = secondPane.getActiveItem();
-    expect(copy).not.toBe(editor);
-    expect(copy.getURI()).toBe(editor.getURI());
+    assert.notEqual(copy, editor);
+    assert.equal(copy.getURI(), editor.getURI());
     copy.setCursorBufferPosition([2, 1]);
     main
       .getHistory()
@@ -29,9 +37,9 @@ describe("Cursor history historical issue controls", () => {
 
     await main.getHistory().jump(copy, "prev");
 
-    expect(lumine.workspace.getActivePane()).toBe(secondPane);
-    expect(copy.getCursorBufferPosition()).toEqual([2, 1]);
-    expect(editor.getCursorBufferPosition()).toEqual([4, 0]);
+    assert.equal(lumine.workspace.getActivePane(), secondPane);
+    assert.deepEqual(copy.getCursorBufferPosition().toArray(), [2, 1]);
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [4, 0]);
   });
 
   it("tracks the starting cursor through the actual Go To Line prompt", async () => {
@@ -40,25 +48,25 @@ describe("Cursor history historical issue controls", () => {
     editor.element.focus();
     await lumine.commands.dispatch(editor.element, "go-to-line:toggle");
     const dialog = lumine.workspace.getElement().querySelector(".go-to-line lumine-input-dialog");
-    expect(dialog).not.toBeNull();
+    assert.notEqual(dialog, null);
     dialog.getModel().getQueryEditor().setText("12");
-    advanceClock(100);
+    tick(100);
     await lumine.commands.dispatch(dialog, "core:confirm");
-    expect(editor.getCursorBufferPosition().row).toBe(11);
+    assert.equal(editor.getCursorBufferPosition().row, 11);
 
     await lumine.commands.dispatch(editor.element, "cursor-history:prev");
 
-    expect(editor.getCursorBufferPosition()).toEqual([2, 1]);
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [2, 1]);
   });
 
   it("accepts a non-element command target and inspects an unsaved history entry", async () => {
-    expect(() =>
+    assert.doesNotThrow(() =>
       lumine.commands.dispatch(window, "cursor-history-control:non-element"),
-    ).not.toThrow();
+    );
     const untitled = await lumine.workspace.open();
     main
       .getHistory()
       .add({ editor: untitled, URI: untitled.getURI(), point: untitled.getCursorBufferPosition() });
-    expect(() => main.getHistory().inspect()).not.toThrow();
+    assert.doesNotThrow(() => main.getHistory().inspect());
   });
 });

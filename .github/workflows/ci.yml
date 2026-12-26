@@ -52,7 +52,6 @@ jobs:
       run:
         shell: bash
     env:
-      LUMINE_JASMINE_REPORTER: list
       LUMINE_DISABLE_SHELLING_OUT_FOR_ENVIRONMENT: "true"
       LUMINE_HOME: ${{ github.workspace }}/cursor-history-spec-home
       HOME: ${{ github.workspace }}/cursor-history-spec-home
@@ -98,12 +97,12 @@ jobs:
       - name: Install spec dependency packages
         working-directory: lumine
         run: node script/install-spec-packages.js --package ../cursor-history --home "$LUMINE_HOME" --github-env "$GITHUB_ENV"
-      - name: Run the Jasmine spec suite
+      - name: Run the Node integration tests
         working-directory: lumine
         timeout-minutes: 20
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run --auto-servernum npm start -- --test ../cursor-history/spec
+            xvfb-run --auto-servernum node script/test-renderer.js ../cursor-history/test/integration
           else
-            npm start -- --test ../cursor-history/spec
+            node script/test-renderer.js ../cursor-history/test/integration
           fi

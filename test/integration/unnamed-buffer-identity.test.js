@@ -1,21 +1,22 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Point } = require("lumine");
 
 describe("Cursor History unnamed buffer identity", () => {
   let main, first, second, sibling, history;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (testContext) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+      testContext.mock.method(lumine.shell, method, async () => {});
+    testContext.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("cursor-history")).mainModule;
     first = await lumine.workspace.open();
     second = await lumine.workspace.open();
     first.setText("first\nline\nline\nline\nlast");
     second.setText("second\nline\nline\nline\nlast");
-    expect(first.getURI()).toBeUndefined();
-    expect(second.getURI()).toBeUndefined();
+    assert.equal(first.getURI(), undefined);
+    assert.equal(second.getURI(), undefined);
     first.setCursorBufferPosition([4, 0]);
     second.setCursorBufferPosition([4, 0]);
   });
@@ -32,33 +33,36 @@ describe("Cursor History unnamed buffer identity", () => {
     main = first = second = sibling = history = null;
   });
 
-  async function recordAndReturn(single, enableAfterRecord = false) {
+  async function recordAndReturn(t, single, enableAfterRecord = false) {
     lumine.config.set("cursor-history.keepSingleEntryPerBuffer", single);
     lumine.config.set("cursor-history.flashOnLand", false);
     history = main.getHistory();
     history.add({ editor: first, point: new Point(0, 0) });
     history.add({ editor: second, point: new Point(1, 0) });
     if (enableAfterRecord) lumine.config.set("cursor-history.keepSingleEntryPerBuffer", true);
-    expect(history.getValidEntries().map(({ editor }) => editor)).toEqual([first, second]);
+    assert.deepEqual(
+      history.getValidEntries().map(({ editor }) => editor),
+      [first, second],
+    );
     lumine.workspace.getActivePane().activateItem(first);
-    spyOn(history, "jump").and.callThrough();
+    t.mock.method(history, "jump");
     lumine.commands.dispatch(first.getElement(), "cursor-history:prev-within-editor");
-    expect(history.jump).toHaveBeenCalledTimes(1);
-    await history.jump.calls.mostRecent().returnValue;
-    expect(lumine.workspace.getActiveTextEditor()).toBe(first);
-    expect(first.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+    assert.equal(history.jump.mock.callCount(), 1);
+    await history.jump.mock.calls.at(-1).result;
+    assert.equal(lumine.workspace.getActiveTextEditor(), first);
+    assert.deepEqual(first.getCursorBufferPosition().toArray(), [0, 0]);
   }
 
-  it("keeps each unnamed editor reachable with the one-entry option enabled", async () => {
-    await recordAndReturn(true);
+  it("keeps each unnamed editor reachable with the one-entry option enabled", async (t) => {
+    await recordAndReturn(t, true);
   });
 
-  it("keeps ordinary unnamed history when the one-entry option is disabled", async () => {
-    await recordAndReturn(false);
+  it("keeps ordinary unnamed history when the one-entry option is disabled", async (t) => {
+    await recordAndReturn(t, false);
   });
 
-  it("preserves distinct unnamed buffers when the option is enabled for existing history", async () => {
-    await recordAndReturn(false, true);
+  it("preserves distinct unnamed buffers when the option is enabled for existing history", async (t) => {
+    await recordAndReturn(t, false, true);
   });
 
   it("keeps one entry for two actual split editors sharing an unnamed buffer", async () => {
@@ -69,12 +73,15 @@ describe("Cursor History unnamed buffer identity", () => {
         splitDirection: "right",
       })
     ).pane.getActiveItem();
-    expect(sibling.getBuffer()).toBe(first.getBuffer());
-    expect(sibling.getURI()).toBeUndefined();
+    assert.equal(sibling.getBuffer(), first.getBuffer());
+    assert.equal(sibling.getURI(), undefined);
     lumine.config.set("cursor-history.keepSingleEntryPerBuffer", true);
     history = main.getHistory();
     history.add({ editor: first, point: new Point(0, 0) });
     history.add({ editor: sibling, point: new Point(1, 0) });
-    expect(history.getValidEntries().map(({ editor }) => editor)).toEqual([sibling]);
+    assert.deepEqual(
+      history.getValidEntries().map(({ editor }) => editor),
+      [sibling],
+    );
   });
 });

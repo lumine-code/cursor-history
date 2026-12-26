@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -5,14 +7,14 @@ const path = require("path");
 describe("Cursor history indexes after serialization filters closed editors", () => {
   let root, editors, history, restored;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"]) {
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     }
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+    t.mock.method(lumine.application, "openWindow", async () => {});
     lumine.config.set("cursor-history.excludeClosedBuffer", true);
     lumine.config.set("cursor-history.flashOnLand", false);
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const main = (await lumine.packages.activatePackage("cursor-history")).mainModule;
     history = main.getHistory();
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cursor-history-index-")));
@@ -44,21 +46,21 @@ describe("Cursor history indexes after serialization filters closed editors", ()
   it("keeps the head sentinel within the filtered history", async () => {
     editors[0].destroy();
     const state = history.serialize();
-    expect(state.entries.length).toBe(2);
-    expect(state.index).toBe(2);
+    assert.equal(state.entries.length, 2);
+    assert.equal(state.index, 2);
     restored = history.constructor.deserialize(state);
     await restored.jump(editors[2], "prev");
-    expect(editors[2].getCursorBufferPosition()).toEqual([0, 0]);
+    assert.deepEqual(editors[2].getCursorBufferPosition().toArray(), [0, 0]);
   });
 
   it("preserves the selected history entry when a preceding entry is filtered", async () => {
     await history.jump(editors[2], "prev");
     editors[0].destroy();
     const state = history.serialize();
-    expect(state.entries.length).toBe(3);
-    expect(state.index).toBe(1);
+    assert.equal(state.entries.length, 3);
+    assert.equal(state.index, 1);
     restored = history.constructor.deserialize(state);
     await restored.jump(editors[2], "prev");
-    expect(lumine.workspace.getActiveTextEditor()).toBe(editors[1]);
+    assert.equal(lumine.workspace.getActiveTextEditor(), editors[1]);
   });
 });

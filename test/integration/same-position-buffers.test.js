@@ -1,12 +1,14 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Point } = require("lumine");
 
 describe("Cursor jumps preserve unnamed buffer identity", () => {
   let main, first, second, sibling, history;
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+      t.mock.method(lumine.shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("cursor-history")).mainModule;
     lumine.config.set("cursor-history.flashOnLand", false);
     first = await lumine.workspace.open();
@@ -33,11 +35,17 @@ describe("Cursor jumps preserve unnamed buffer identity", () => {
       history = main.getHistory();
       history.add({ editor: first, point: new Point(0, 0) });
       history.add({ editor: second, point: new Point(0, 0) });
-      expect(history.getValidEntries().map((entry) => entry.editor)).toEqual([first, second]);
+      assert.deepEqual(
+        history.getValidEntries().map((entry) => entry.editor),
+        [first, second],
+      );
       await lumine.commands.dispatch(first.getElement(), "cursor-history:prev-within-editor");
-      expect(first.getCursorBufferPosition().toArray()).toEqual([0, 0]);
-      expect(second.getCursorBufferPosition().toArray()).toEqual([4, 0]);
-      expect(history.getValidEntries().some((entry) => entry.editor === second)).toBe(true);
+      assert.deepEqual(first.getCursorBufferPosition().toArray(), [0, 0]);
+      assert.deepEqual(second.getCursorBufferPosition().toArray(), [4, 0]);
+      assert.equal(
+        history.getValidEntries().some((entry) => entry.editor === second),
+        true,
+      );
     });
   }
 
@@ -51,16 +59,16 @@ describe("Cursor jumps preserve unnamed buffer identity", () => {
         splitDirection: "right",
       })
     ).pane.getActiveItem();
-    expect(sibling.getBuffer()).toBe(first.getBuffer());
+    assert.equal(sibling.getBuffer(), first.getBuffer());
     history = main.getHistory();
     history.add({ editor: first, point: new Point(0, 0) });
     const older = history.getValidEntries().at(-1);
     history.add({ editor: sibling, point: new Point(0, 0) });
     const latest = history.getValidEntries().at(-1);
     await lumine.commands.dispatch(first.getElement(), "cursor-history:prev");
-    expect(older.destroyed).toBe(true);
-    expect(latest.isValid()).toBe(true);
-    expect(lumine.workspace.getActiveTextEditor()).toBe(sibling);
-    expect(sibling.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+    assert.equal(older.destroyed, true);
+    assert.equal(latest.isValid(), true);
+    assert.equal(lumine.workspace.getActiveTextEditor(), sibling);
+    assert.deepEqual(sibling.getCursorBufferPosition().toArray(), [0, 0]);
   });
 });

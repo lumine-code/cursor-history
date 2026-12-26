@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -6,8 +8,7 @@ describe("Cursor history during project restoration", () => {
   let directory, roots, main, editor, item, command;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cursor-project-owner-")));
     roots = [path.join(directory, "a"), path.join(directory, "b")];
     roots.forEach((root) => fs.mkdirSync(root));
@@ -37,7 +38,7 @@ describe("Cursor history during project restoration", () => {
     dock.getActivePane().activateItem(item);
     dock.show();
     editor.getElement().focus();
-    expect(lumine.workspace.getFocusedTextEditor()).toBe(editor);
+    assert.equal(lumine.workspace.getFocusedTextEditor(), editor);
     command = lumine.commands.add(editor.getElement(), "audit:jump-source", () =>
       editor.setCursorBufferPosition([3, 0]),
     );
@@ -64,17 +65,17 @@ describe("Cursor history during project restoration", () => {
     lumine.commands.dispatch(editor.getElement(), "audit:jump-source");
     await conditionPromise(() => main.pendingTimeouts.size === 0);
     await main.saving;
-    expect(main.workspaceState.get("history").entries.length).toBe(1);
+    assert.equal(main.workspaceState.get("history").entries.length, 1);
   });
 
-  it("retires an outgoing jump before incoming storage precedes its restored roots", async () => {
+  it("retires an outgoing jump before incoming storage precedes its restored roots", async (t) => {
     lumine.commands.dispatch(editor.getElement(), "audit:jump-source");
-    expect(main.pendingTimeouts.size).toBeGreaterThan(0);
+    assert.ok(main.pendingTimeouts.size > 0);
     let reached, resume;
     const rebound = new Promise((resolve) => (reached = resolve));
     const held = new Promise((resolve) => (resume = resolve));
     const switchProject = lumine.packages.storage.switchProject.bind(lumine.packages.storage);
-    spyOn(lumine.packages.storage, "switchProject").and.callFake(async (paths) => {
+    t.mock.method(lumine.packages.storage, "switchProject", async (paths) => {
       await switchProject(paths);
       reached();
       await held;
@@ -82,11 +83,11 @@ describe("Cursor history during project restoration", () => {
     const transition = lumine.project.setState([roots[1]]);
     try {
       await rebound;
-      expect(lumine.project.getPaths()).toEqual([roots[0]]);
-      expect(lumine.workspace.getFocusedTextEditor()).toBe(editor);
+      assert.deepEqual(lumine.project.getPaths(), [roots[0]]);
+      assert.equal(lumine.workspace.getFocusedTextEditor(), editor);
       await conditionPromise(() => main.pendingTimeouts.size === 0);
       await main.saving;
-      expect(main.workspaceState.get("history")).toBeUndefined();
+      assert.equal(main.workspaceState.get("history"), undefined);
     } finally {
       resume();
       await transition;
